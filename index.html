@@ -26,7 +26,7 @@
     <a class="btn secondary" href="https://muse.ai" target="_blank" rel="noopener">Parla con me su muse.ai</a>
   </div>
   <p id="status">Carico il mio modello 3D…</p>
-  <p class="note">Versione 3D v7.1 capelli neri animata, grilletto corretto. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te e farmi salutare con la mano.</p>
+  <p class="note">Versione 3D v7.2 capelli neri animata, cammino verso di te. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto: vengo camminando verso di te e ti saluto con la mano.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -49,7 +49,7 @@ const sun=new THREE.DirectionalLight(0xffffff,2.2);
 sun.position.set(2,4,2);sun.castShadow=true;scene.add(sun);
 
 const avatar=new THREE.Group();scene.add(avatar);
-let model=null,modelReady=false,mixer=null,idleAction=null,waveAction=null;
+let model=null,modelReady=false,mixer=null,idleAction=null,waveAction=null,walkAction=null,walkTarget=null;
 new GLTFLoader().load('avatar-animata.glb?v=7',gltf=>{
   model=gltf.scene;
   const box=new THREE.Box3().setFromObject(model);
@@ -65,6 +65,8 @@ new GLTFLoader().load('avatar-animata.glb?v=7',gltf=>{
     idleAction=mixer.clipAction(idleClip);idleAction.play();
     const waveClip=THREE.AnimationClip.findByName(gltf.animations,'Wave_One_Hand');
     if(waveClip){waveAction=mixer.clipAction(waveClip);waveAction.setLoop(THREE.LoopOnce,1);waveAction.clampWhenFinished=false;}
+    const walkClip=THREE.AnimationClip.findByName(gltf.animations,'Walking');
+    if(walkClip){walkAction=mixer.clipAction(walkClip);}
   }
   statusEl.textContent='Modello 3D pronto. Tocca “Entra in realtà aumentata”.';
   checkSupport();
@@ -121,11 +123,11 @@ async function start(kind){
       const camPos=new THREE.Vector3();camera.getWorldPosition(camPos);
       const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;
       if(dir.lengthSq()<0.001)dir.set(0,0,-1);dir.normalize();
-      avatar.position.set(camPos.x+dir.x*2,floorY,camPos.z+dir.z*2);
+      avatar.position.set(camPos.x+dir.x*3.2,floorY,camPos.z+dir.z*3.2);
       shadow.position.set(avatar.position.x,floorY+0.01,avatar.position.z);
       avatarYaw=Math.atan2(camPos.x-avatar.position.x,camPos.z-avatar.position.z);
-      if(waveAction&&idleAction){idleAction.fadeOut(0.25);waveAction.reset().fadeIn(0.25).play();
-        setTimeout(()=>{waveAction.fadeOut(0.4);idleAction.reset().fadeIn(0.4).play();},3800);}
+      walkTarget=new THREE.Vector3(camPos.x+dir.x*1.25,floorY,camPos.z+dir.z*1.25);
+      if(walkAction&&idleAction){idleAction.fadeOut(0.25);walkAction.reset().fadeIn(0.25).play();}
     };
     for(let i=0;i<2;i++){
       const controller=renderer.xr.getController(i);
@@ -152,6 +154,21 @@ renderer.setAnimationLoop(()=>{
     let turn=targetYaw-avatarYaw;
     while(turn>Math.PI)turn-=Math.PI*2;while(turn<-Math.PI)turn+=Math.PI*2;
     avatarYaw+=turn*0.012;
+    if(walkTarget){
+      const to=new THREE.Vector3().subVectors(walkTarget,avatar.position);to.y=0;
+      const dist=to.length();
+      if(dist<0.05){walkTarget=null;
+        if(walkAction)walkAction.fadeOut(0.3);
+        if(waveAction){waveAction.reset().fadeIn(0.3).play();
+          setTimeout(()=>{waveAction.fadeOut(0.4);if(idleAction)idleAction.reset().fadeIn(0.4).play();},3800);}
+        else if(idleAction)idleAction.reset().fadeIn(0.3).play();
+      }else{
+        to.normalize();const step=Math.min(dist,dt*0.75);
+        avatar.position.addScaledVector(to,step);
+        shadow.position.set(avatar.position.x,floorY+0.01,avatar.position.z);
+        avatarYaw=Math.atan2(to.x,to.z);
+      }
+    }
     avatar.rotation.y=avatarYaw+Math.sin(t*0.35)*0.03;
     avatar.rotation.z=Math.sin(t*0.55)*0.006;
     const breathe=1+Math.sin(t*1.45)*0.004;
