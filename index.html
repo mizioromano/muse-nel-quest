@@ -26,7 +26,7 @@
     <a class="btn secondary" href="https://muse.ai" target="_blank" rel="noopener">Parla con me su muse.ai</a>
   </div>
   <p id="status">Carico il mio modello 3D…</p>
-  <p class="note">Modello 3D vero, vestito bordeaux, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te.</p>
+  <p class="note">Versione 3D v2. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -67,7 +67,7 @@ new GLTFLoader().load('avatar.glb',gltf=>{
 const shadow=new THREE.Mesh(new THREE.CircleGeometry(0.42,40),new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:0.32,depthWrite:false}));
 shadow.rotation.x=-Math.PI/2;shadow.position.y=0.01;scene.add(shadow);
 
-let floorY=0,avatarYaw=0;
+let floorY=0,avatarYaw=0,floorMode='local-floor',floorCalibrated=true;
 avatar.position.set(0,0,-2);shadow.position.set(0,0.01,-2);
 
 async function checkSupport(){
@@ -82,15 +82,27 @@ async function checkSupport(){
 async function start(kind){
   try{
     const modeName=kind==='ar'?'immersive-ar':'immersive-vr';
-    let session;
-    try{session=await navigator.xr.requestSession(modeName);}
-    catch(e){session=await navigator.xr.requestSession(modeName,{optionalFeatures:['local-floor']});}
     renderer.setClearColor(0x000000,kind==='ar'?0:1);
     if(kind==='vr')scene.background=new THREE.Color(0x0b101b);else scene.background=null;
-    try{await renderer.xr.setSession(session);}
-    catch(e){throw e;}
-    // floor reference: three.js uses local-floor when available via referenceSpaceType
-    renderer.xr.setReferenceSpaceType('local-floor');
+    let session=null,lastErr=null;
+    const attempts=[
+      {type:'local-floor',opts:{optionalFeatures:['local-floor']}},
+      {type:'local',opts:{}},
+      {type:'viewer',opts:{}}
+    ];
+    for(const a of attempts){
+      try{
+        renderer.xr.setReferenceSpaceType(a.type);
+        session=await navigator.xr.requestSession(modeName,a.opts);
+        await renderer.xr.setSession(session);
+        floorMode=a.type;floorCalibrated=(a.type==='local-floor');
+        break;
+      }catch(e){
+        lastErr=e;
+        if(session){try{await session.end();}catch(_){} session=null;}
+      }
+    }
+    if(!session)throw lastErr||new Error('sessione WebXR non avviata');
     document.getElementById('ui').style.display='none';
     renderer.domElement.style.display='block';
     session.addEventListener('end',()=>{
@@ -117,6 +129,10 @@ renderer.setAnimationLoop(()=>{
   const t=clock.getElapsedTime();
   if(model){
     const camPos=new THREE.Vector3();camera.getWorldPosition(camPos);
+    if(!floorCalibrated&&renderer.xr.isPresenting&&Math.abs(camPos.y)>0.01){
+      floorY=camPos.y-1.62;floorCalibrated=true;
+      avatar.position.y=floorY;shadow.position.y=floorY+0.01;
+    }
     const targetYaw=Math.atan2(camPos.x-avatar.position.x,camPos.z-avatar.position.z);
     let turn=targetYaw-avatarYaw;
     while(turn>Math.PI)turn-=Math.PI*2;while(turn<-Math.PI)turn+=Math.PI*2;
