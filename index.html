@@ -26,7 +26,7 @@
     <a class="btn secondary" href="https://muse.ai" target="_blank" rel="noopener">Parla con me su muse.ai</a>
   </div>
   <p id="status">Carico il mio modello 3D…</p>
-  <p class="note">Versione 3D v7 capelli neri animata. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te e farmi salutare con la mano.</p>
+  <p class="note">Versione 3D v7.1 capelli neri animata, grilletto corretto. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te e farmi salutare con la mano.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -117,17 +117,22 @@ async function start(kind){
       document.getElementById('ui').style.display='flex';
       statusEl.textContent='Sei uscito. Puoi rientrare quando vuoi, maestro.';
     });
-    const controller=renderer.xr.getController(0);
-    controller.addEventListener('selectstart',()=>{
+    const recall=(controller)=>{
       const camPos=new THREE.Vector3();camera.getWorldPosition(camPos);
-      const dir=new THREE.Vector3();controller.getWorldDirection(dir);dir.y=0;dir.normalize();
+      const dir=new THREE.Vector3();camera.getWorldDirection(dir);dir.y=0;
+      if(dir.lengthSq()<0.001)dir.set(0,0,-1);dir.normalize();
       avatar.position.set(camPos.x+dir.x*2,floorY,camPos.z+dir.z*2);
       shadow.position.set(avatar.position.x,floorY+0.01,avatar.position.z);
       avatarYaw=Math.atan2(camPos.x-avatar.position.x,camPos.z-avatar.position.z);
       if(waveAction&&idleAction){idleAction.fadeOut(0.25);waveAction.reset().fadeIn(0.25).play();
         setTimeout(()=>{waveAction.fadeOut(0.4);idleAction.reset().fadeIn(0.4).play();},3800);}
-    });
-    scene.add(controller);
+    };
+    for(let i=0;i<2;i++){
+      const controller=renderer.xr.getController(i);
+      controller.addEventListener('selectstart',()=>recall(controller));
+      controller.addEventListener('squeezestart',()=>recall(controller));
+      scene.add(controller);
+    }
   }catch(err){statusEl.textContent='Non sono riuscita ad avviare WebXR: '+(err&&err.message?err.message:err);}
 }
 arBtn.addEventListener('click',()=>start('ar'));
