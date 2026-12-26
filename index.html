@@ -26,7 +26,7 @@
     <a class="btn secondary" href="https://muse.ai" target="_blank" rel="noopener">Parla con me su muse.ai</a>
   </div>
   <p id="status">Carico il mio modello 3D…</p>
-  <p class="note">Versione 3D v7.2 capelli neri animata, cammino verso di te. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto: vengo camminando verso di te e ti saluto con la mano.</p>
+  <p class="note">Versione 3D v8 mani libere, occhi ritoccati, cammino verso di te. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto: vengo camminando verso di te e ti saluto con la mano.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -50,7 +50,7 @@ sun.position.set(2,4,2);sun.castShadow=true;scene.add(sun);
 
 const avatar=new THREE.Group();scene.add(avatar);
 let model=null,modelReady=false,mixer=null,idleAction=null,waveAction=null,walkAction=null,walkTarget=null;
-new GLTFLoader().load('avatar-animata.glb?v=7',gltf=>{
+new GLTFLoader().load('avatar-apose.glb?v=8',gltf=>{
   model=gltf.scene;
   const box=new THREE.Box3().setFromObject(model);
   const size=box.getSize(new THREE.Vector3());
