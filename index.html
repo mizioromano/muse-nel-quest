@@ -26,7 +26,7 @@
     <a class="btn secondary" href="https://muse.ai" target="_blank" rel="noopener">Parla con me su muse.ai</a>
   </div>
   <p id="status">Carico il mio modello 3D…</p>
-  <p class="note">Versione 3D v6 capelli neri. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te.</p>
+  <p class="note">Versione 3D v7 capelli neri animata. Modello 3D vero, vestito bordeaux corto, senza lentiggini. La conversazione libera resta con la vera Muse su muse.ai. Nel visore, premi il grilletto per richiamarmi davanti a te e farmi salutare con la mano.</p>
 </main>
 <script type="module">
 import * as THREE from 'three';
@@ -49,8 +49,8 @@ const sun=new THREE.DirectionalLight(0xffffff,2.2);
 sun.position.set(2,4,2);sun.castShadow=true;scene.add(sun);
 
 const avatar=new THREE.Group();scene.add(avatar);
-let model=null,modelReady=false;
-new GLTFLoader().load('avatar-neri.glb?v=6',gltf=>{
+let model=null,modelReady=false,mixer=null,idleAction=null,waveAction=null;
+new GLTFLoader().load('avatar-animata.glb?v=7',gltf=>{
   model=gltf.scene;
   const box=new THREE.Box3().setFromObject(model);
   const size=box.getSize(new THREE.Vector3());
@@ -59,6 +59,13 @@ new GLTFLoader().load('avatar-neri.glb?v=6',gltf=>{
   model.position.y=-box2.min.y;
   model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=false;}});
   avatar.add(model);modelReady=true;
+  if(gltf.animations&&gltf.animations.length){
+    mixer=new THREE.AnimationMixer(model);
+    const idleClip=THREE.AnimationClip.findByName(gltf.animations,'Idle')||gltf.animations[0];
+    idleAction=mixer.clipAction(idleClip);idleAction.play();
+    const waveClip=THREE.AnimationClip.findByName(gltf.animations,'Wave_One_Hand');
+    if(waveClip){waveAction=mixer.clipAction(waveClip);waveAction.setLoop(THREE.LoopOnce,1);waveAction.clampWhenFinished=false;}
+  }
   statusEl.textContent='Modello 3D pronto. Tocca “Entra in realtà aumentata”.';
   checkSupport();
 },undefined,err=>{statusEl.textContent='Non riesco a caricare il modello 3D: '+err.message;});
@@ -117,6 +124,8 @@ async function start(kind){
       avatar.position.set(camPos.x+dir.x*2,floorY,camPos.z+dir.z*2);
       shadow.position.set(avatar.position.x,floorY+0.01,avatar.position.z);
       avatarYaw=Math.atan2(camPos.x-avatar.position.x,camPos.z-avatar.position.z);
+      if(waveAction&&idleAction){idleAction.fadeOut(0.25);waveAction.reset().fadeIn(0.25).play();
+        setTimeout(()=>{waveAction.fadeOut(0.4);idleAction.reset().fadeIn(0.4).play();},3800);}
     });
     scene.add(controller);
   }catch(err){statusEl.textContent='Non sono riuscita ad avviare WebXR: '+(err&&err.message?err.message:err);}
@@ -126,7 +135,8 @@ vrBtn.addEventListener('click',()=>start('vr'));
 
 const clock=new THREE.Clock();
 renderer.setAnimationLoop(()=>{
-  const t=clock.getElapsedTime();
+  const dt=clock.getDelta();const t=clock.elapsedTime;
+  if(mixer)mixer.update(dt);
   if(model){
     const camPos=new THREE.Vector3();camera.getWorldPosition(camPos);
     if(!floorCalibrated&&renderer.xr.isPresenting&&Math.abs(camPos.y)>0.01){
